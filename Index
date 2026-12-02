@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Indexing">
+<meta name="theme-color" content="#07060f">
+<title>Quiet-Zone Indexing</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Quiet-Zone Indexing — standalone, live-mic version.
+   Tokyo-night palette: cyan primary, magenta = rubbing, lime = quiet, amber = act now. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f2f5ff,#07060f);--panel:light-dark(#fff,#110f26);--line:light-dark(#d9deef,#272350);
+--ink:light-dark(#0b1030,#e9eaff);--mute:light-dark(#4b5578,#9c9ecb);
+--cy:light-dark(#007f9e,#22e6ff);--mg:light-dark(#c4076f,#ff2fa8);--uv:light-dark(#6a3df0,#9b6bff);
+--li:light-dark(#3c8500,#b6ff3b);--am:light-dark(#a86200,#ffb020);--gl:light-dark(transparent,rgba(34,230,255,.5))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(4vw,14px) 48px}
+header{padding:20px 0 8px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+h1{font:700 clamp(26px,7vw,38px)/1.05 "Chakra Petch",sans-serif;margin:0;text-shadow:0 0 18px var(--gl)}
+h1 b{color:var(--cy)}
+#theme{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--mute);font:500 13px "IBM Plex Sans",system-ui,sans-serif}
+h2{font:700 24px/1.1 "Chakra Petch",sans-serif;margin:0 0 12px}
+h3{font:600 17px/1.3 "IBM Plex Sans",sans-serif;margin:22px 0 8px}
+#rail{position:sticky;top:0;z-index:5;display:flex;gap:6px;padding:10px 0;background:var(--bg)}
+#rail button{flex:1 1 0;min-height:44px;border:1px solid var(--line);background:var(--panel);color:var(--mute);border-radius:10px;font:600 13px "IBM Plex Sans",system-ui,sans-serif;padding:4px 2px}
+#rail button span{display:block;font:500 11px "IBM Plex Mono",ui-monospace,monospace}
+#rail button[aria-current=step]{border-color:var(--cy);color:var(--ink);box-shadow:0 0 0 1px var(--cy),0 0 14px var(--gl)}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,4vw,26px);margin-top:6px}
+.mono,.tk,.big{font-family:"IBM Plex Mono",monospace}
+button{font:600 16px "IBM Plex Sans",system-ui,sans-serif;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.pri,.ghost,.nav button{min-height:46px;padding:0 18px;border-radius:12px;border:1px solid var(--cy);display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.pri{background:var(--cy);color:var(--bg)}.ghost,.nav button:not(.pri){background:transparent;color:var(--ink);border-color:var(--line)}
+.pri:disabled{opacity:.4}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:24px;flex-wrap:wrap}
+.btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+.chk{list-style:none;padding:0;margin:0}
+.chk label{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.chk input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--li)}
+.chk small{display:block;color:var(--mute);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.grid label{display:flex;flex-direction:column;font-size:14px;font-weight:500;gap:4px}
+.tog{display:flex!important;flex-direction:row!important;align-items:center;gap:10px!important;min-height:44px}
+.tog input{width:22px;height:22px;accent-color:var(--cy)}
+.u{color:var(--mute);font-weight:400}
+input[type=number],select{font:500 16px "IBM Plex Mono",ui-monospace,monospace;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+details{margin-top:14px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:16px}
+.facts div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.facts b{display:block;font:500 20px "IBM Plex Mono",ui-monospace,monospace;color:var(--cy)}.facts small{color:var(--mute);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0}
+.chips span{font:500 13px "IBM Plex Mono",ui-monospace,monospace;padding:5px 9px;border-radius:8px;border:1px solid var(--line);color:var(--mute)}
+.chips span em{font-style:normal;opacity:.75}
+.chips .done{color:var(--li);border-color:var(--li)}.chips .now{color:var(--bg);background:var(--cy);border-color:var(--cy)}
+.how{padding-left:22px;margin:0}.how li{margin:6px 0}
+.live{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px}
+@media(min-width:620px){.live{grid-template-columns:1fr 1fr;align-items:center}}
+.cad{border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.cadTop{display:flex;align-items:baseline;gap:8px}
+.cadN{font:500 clamp(44px,14vw,64px)/1 "IBM Plex Mono",ui-monospace,monospace;color:var(--mute);transition:color .2s}
+.cadN.ok{color:var(--li);text-shadow:0 0 14px var(--gl)}.cadN.near{color:var(--am)}.cadN.off{color:var(--mg)}
+.gauge{position:relative;height:14px;border-radius:7px;background:var(--line);margin-top:10px;overflow:hidden}
+.gauge .zone{position:absolute;top:0;bottom:0;background:var(--li);opacity:.35}
+.gauge .mk{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:var(--ink);border-radius:2px;transition:left .15s}
+.dial{position:relative;width:min(210px,62vw);aspect-ratio:1;margin:0 auto}
+.ring{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:12}.track{stroke:var(--line)}
+.arc{stroke:var(--cy);stroke-linecap:round;stroke-dasharray:552.9;stroke-dashoffset:552.9;filter:drop-shadow(0 0 6px var(--gl))}
+.dialIn{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.big{font-size:clamp(34px,10vw,48px);line-height:1;color:var(--ink)}
+.small{font-size:14px;color:var(--mute)}
+.msg{text-align:center;font:700 20px/1.2 "Chakra Petch",system-ui,sans-serif;margin:12px 0 0;min-height:24px}
+.msg.act{color:var(--am)}.msg.hold{color:var(--cy)}.pieRow{display:flex;gap:14px;align-items:center;margin-top:12px}.pieRow:empty{display:none}.pieRow svg{flex:none}.msg svg{vertical-align:middle;margin-right:8px}
+.note{font-size:14px;color:var(--mute);border-left:3px solid var(--am);padding:4px 0 4px 10px}
+.warn{font-size:15px;border:1px solid var(--mg);color:var(--ink);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.file{display:flex;flex-direction:column;gap:10px}
+.file label.pri{cursor:pointer}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;width:0;background:var(--cy)}
+.err{color:var(--mg);font-weight:600}
+.rec{border:1px solid var(--cy);border-radius:14px;padding:16px;margin-top:18px;box-shadow:0 0 22px var(--gl)}
+.rec .big{color:var(--cy);font-size:clamp(40px,13vw,60px)}
+.rec p{margin:6px 0 0}
+.fig{position:relative;min-height:240px;margin-top:6px}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.fig.sg{min-height:190px;border-radius:10px;overflow:hidden}
+.fig.lsg{min-height:120px;border-radius:10px;overflow:hidden;background:#07060f}
+.fig.lv{min-height:150px}
+.tk{font-size:11px;fill:var(--mute)}.lb{font:600 13px "IBM Plex Sans",system-ui,sans-serif}.lb.cy{fill:var(--cy)}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.leg i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+ul.notes{padding-left:18px;margin:8px 0}ul.notes li{margin:4px 0}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:500}
+.scroll{overflow-x:auto}
+svg.illo{width:100%;height:auto;display:block;margin:4px 0 8px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Quiet-zone <b>indexing</b></h1><button id="theme" aria-label="Toggle light or dark">Theme</button></header>
+<nav id="rail"></nav>
+
+<section class="step" id="s0">
+<h2>Prep the bike</h2>
+<svg class="illo" viewBox="0 0 340 130" role="img" aria-label="Noise against adjuster position: high at both ends, quiet valley in the middle, set at its centre">
+<rect x="104" y="14" width="132" height="92" fill="var(--li)" opacity=".13"/>
+<path d="M14 22 C60 30 84 82 112 94 L228 94 C256 82 280 30 326 22" fill="none" stroke="var(--mg)" stroke-width="3"/>
+<path d="M112 94 L228 94" stroke="var(--li)" stroke-width="4"/>
+<line x1="170" y1="8" x2="170" y2="106" stroke="var(--cy)" stroke-width="2"/>
+<text x="170" y="122" text-anchor="middle" class="lb cy">set here</text>
+<text x="14" y="122" class="tk">rubs smaller cog</text><text x="326" y="122" text-anchor="end" class="tk">rubs bigger cog</text>
+<text x="170" y="86" text-anchor="middle" class="tk">quiet zone</text>
+</svg>
+<p>Indexing has a tolerance band, and you want to sit in the <b>middle</b> of it so cable stretch can't push you out. The phone listens while you sweep the adjuster through it, and reads your cadence from the chain's own sound.</p>
+<ul class="chk" id="chk"></ul>
+<div class="nav"><span></span><button class="pri" data-go="1">Set up →</button></div>
+</section>
+
+<section class="step" id="s1" hidden>
+<h2>Set up the sweep</h2>
+<div class="grid">
+<label>Target cadence <span class="u">rpm</span><input id="cad" type="number" inputmode="decimal" min="40" max="130"></label>
+<label>Chainring <span class="u">teeth</span><input id="ring" type="number" inputmode="numeric" min="20" max="60"></label>
+<label>Test cog <span class="u">teeth</span><input id="cog" type="number" inputmode="numeric" min="9" max="52"></label>
+<label>Adjuster<select id="unit"><option value="turn">Barrel (turns)</option><option value="click">Electronic (clicks)</option></select></label>
+<label>Start at <span class="u uu"></span><input id="start" type="number" inputmode="decimal" step="0.25"></label>
+<label>Step <span class="u uu"></span><input id="step" type="number" inputmode="decimal" step="0.125" min="0.05"></label>
+<label>Positions<input id="n" type="number" inputmode="numeric" min="3" max="25"></label>
+<label>Seconds each<input id="dur" type="number" inputmode="numeric" min="8" max="60"></label>
+<label>Settle time <span class="u">s</span><input id="settle" type="number" inputmode="numeric" min="1" max="20"></label>
+</div>
+<p class="small" id="signNote"></p>
+<details><summary>Analysis options</summary>
+<div class="grid">
+<label>Band low <span class="u">Hz</span><input id="lo" type="number" inputmode="numeric" min="200" max="8000"></label>
+<label>Band high <span class="u">Hz</span><input id="hi" type="number" inputmode="numeric" min="1000" max="20000"></label>
+<label>Recorder head start <span class="u">s</span><input id="offset" type="number" inputmode="decimal" step="0.5" min="0"></label>
+<label class="tog"><input id="norm" type="checkbox">Normalise to drive noise</label>
+</div>
+<p class="small">Normalising divides the rubbing band by the 60–800 Hz drive noise. That cancels phone auto-gain and small cadence changes. The app turns it on automatically if your phone won't switch auto-gain off. Head start is only used for uploaded files without beeps.</p>
+</details>
+<div class="facts" id="facts"></div>
+<h3>Positions you'll test</h3>
+<div class="chips" id="sChips"></div>
+<div class="nav"><button data-go="0">Back</button><button class="pri" data-go="2">Record →</button></div>
+</section>
+
+<section class="step" id="s2" hidden>
+<h2>Live sweep</h2>
+<p class="warn" id="insecure" hidden>The microphone only works when this page is opened over <b>https</b> (or localhost). Host it on GitHub Pages or Netlify, or use the Analyse step with a recording instead.</p>
+<details id="howD" open><summary>How it works</summary>
+<ol class="how">
+<li>Set the adjuster to <b id="rFirst"></b><span id="rFirstHow"></span>.</li>
+<li>Tap <b>Mic on</b> and pedal. Check that your cadence locks and turns green.</li>
+<li>Tap <b>Start sweep</b>. You get a <span id="rLead"></span> s lead-in to settle your cadence.</li>
+<li>At each beep, <b id="rAct"></b> within <b id="rSet"></b> s, then hold a steady cadence again.</li>
+<li>The triple beep means you're done, and the results open automatically.</li>
+</ol></details>
+<div class="live">
+<div class="cad">
+<div class="small">Cadence, from the chain-mesh tone</div>
+<div class="cadTop"><span id="cadN" class="cadN">--</span><span class="small">rpm · target <b id="cadT"></b></span></div>
+<div class="gauge"><i class="zone" id="gZone"></i><i class="mk" id="gMk" style="left:50%"></i></div>
+<div class="small" id="cadQ" style="margin-top:6px">Mic off</div>
+</div>
+<div class="dial">
+<svg viewBox="0 0 200 200" class="ring" aria-hidden="true"><circle cx="100" cy="100" r="88" class="track"/><circle id="arc" cx="100" cy="100" r="88" class="arc"/></svg>
+<div class="dialIn"><div id="rOf" class="small">Ready</div><div id="rBig" class="big"></div><div id="rCount" class="small">&nbsp;</div></div>
+</div>
+</div>
+<p id="rMsg" class="msg">Turn the mic on to start</p>
+<div class="btns"><button id="micB" class="pri">Mic on</button><button id="goB" class="pri" hidden>Start sweep</button><button id="stopB" class="ghost" hidden>Stop</button><button id="offB" class="ghost" hidden>Mic off</button></div>
+<p class="err" id="micErr"></p>
+<h3>Live spectrum</h3>
+<div class="fig lsg"><canvas id="lsg" width="360" height="96"></canvas></div>
+<p class="small">Scrolls right to left, 40 Hz at the bottom to 12 kHz at the top. Rubbing shows up as haze in the upper half.</p>
+<h3>Quiet zone so far</h3>
+<div class="fig lv"><svg id="lv"></svg></div>
+<div class="chips" id="rChips"></div>
+<div class="nav"><button data-go="1">Back</button><button class="pri" data-go="3">Results →</button></div>
+</section>
+
+<section class="step" id="s3" hidden>
+<h2>Results</h2>
+<div class="file">
+<label class="ghost" for="fileIn">Analyse a saved recording</label>
+<input id="fileIn" type="file" accept="audio/*,video/*,.m4a,.wav,.mp3,.aac,.ogg,.webm,.3gp,.amr">
+<button class="ghost" id="demo">Try a simulated sweep</button>
+</div>
+<p class="small" id="aName">No sweep yet. Run one on the Live sweep step, or load a recording.</p>
+<div class="bar" id="bar" hidden><i></i></div>
+<p class="err" id="aErr"></p>
+<div id="aOut" hidden>
+<div class="rec"><div class="small" id="oLbl"></div><div class="big" id="oBig"></div><div class="pieRow" id="oPie"></div><p id="oHow"></p><p class="small" id="oZone"></p></div>
+<div class="btns"><a class="ghost" id="wavA" hidden>Save recording (.wav)</a></div>
+<h3>Noise vs adjuster position</h3>
+<div class="leg"><span><i style="background:var(--li)"></i>quiet zone</span><span><i style="background:var(--mg)"></i>rubbing</span><span><i style="background:var(--am)"></i>unsteady cadence</span></div>
+<div class="fig"><svg id="chV"></svg></div>
+<p class="small" id="vCap"></p>
+<h3>What changed in the spectrum</h3>
+<div class="leg"><span><i style="background:var(--li)"></i>quietest position</span><span><i style="background:var(--mg)"></i>noisiest position</span><span><i style="background:var(--cy)"></i>chain-mesh harmonics</span><span><i style="background:var(--uv);opacity:.5"></i>analysis band</span></div>
+<div class="fig"><svg id="chS"></svg></div>
+<h3>Whole recording</h3>
+<div class="fig sg" id="sgf"><canvas id="sg"></canvas><svg id="sgo"></svg></div>
+<p class="small">Amber lines mark position changes and lime bars show the windows that were measured.</p>
+<h3>Checks</h3>
+<ul class="notes" id="oNotes"></ul>
+<div class="scroll"><table id="oTab"></table></div>
+</div>
+<div class="nav"><button data-go="2">Back</button><button class="pri" data-go="4">Verify →</button></div>
+</section>
+
+<section class="step" id="s4" hidden>
+<h2>Verify across the cassette</h2>
+<ol class="how">
+<li>Make the move shown on the Results step.</li>
+<li>Shift one cog at a time up the whole cassette and back down at riding cadence. Every shift should be one clean click with no hesitation or chatter.</li>
+<li>To check the hanger, repeat the sweep on the second-smallest and second-largest cogs. Change <b>Test cog</b> in Set up, and start each sweep from the indexed position.</li>
+</ol>
+<h3>Quiet-zone centre by cog</h3>
+<div class="scroll"><table id="hTab"></table></div>
+<p id="hNote" class="note" hidden></p>
+<div class="btns"><button class="ghost" id="hClr">Clear history</button></div>
+<div class="nav"><button data-go="3">Back</button><button class="pri" data-go="1">Sweep another cog</button></div>
+</section>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const DEF={cad:85,ring:50,cog:17,unit:'turn',start:-1,step:.25,n:9,dur:15,settle:5,lo:1500,hi:8000,offset:0,norm:false};
+const S=Object.assign({},DEF,store.get('qzi-set',{}));
+const checks=store.get('qzi-chk',{});let hist=store.get('qzi-hist',[]);
+const BEEP=4000,LEAD=4,CW=16384;let R=null,lastWav=null;
+
+/* theme */
+const th=store.get('qzi-theme','');if(th)document.documentElement.dataset.theme=th;
+$('#theme').addEventListener('click',()=>{const d=document.documentElement,cur=d.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'),nx=cur==='dark'?'light':'dark';d.dataset.theme=nx;store.set('qzi-theme',nx);if(R)drawAll();drawLive()});
+
+const CHK=[['hanger','Hanger is straight','Check it with an alignment gauge. If it\'s bent, indexing can never be right across the whole cassette.'],
+['clean','Chain and cassette clean and lubed','A dry chain is noisy and hides the rubbing you\'re trying to measure.'],
+['cable','Cable runs freely','Ferrules seated, no kinks, no grit. Friction makes the quiet zone narrow and lumpy.'],
+['btension','B-tension and limit screws are set','Get these right first. The sweep only finds cable tension.'],
+['mount','Bike on a trainer or workstand, room quiet','Turn off fans, TV and music, and use light trainer resistance.'],
+['phone','Phone fixed 20–30 cm behind the rear mech, screen facing you','Keep the mic pointing at the cassette and in the same spot for the whole run.'],
+['cog','Chain on the test cog, in the big ring','Start on a middle cog. Cadence detection uses your chainring tooth count, so make sure it\'s right.']];
+$('#chk').innerHTML=CHK.map(([k,t,d])=>`<li><label><input type="checkbox" data-k="${k}"${checks[k]?' checked':''}><span>${t}<small>${d}</small></span></label></li>`).join('');
+$('#chk').addEventListener('change',e=>{const k=e.target.dataset.k;if(k){checks[k]=e.target.checked;store.set('qzi-chk',checks)}});
+
+const names=['Prep','Set up','Sweep','Results','Verify'];
+$('#rail').innerHTML=names.map((n,i)=>`<button data-go="${i}"><span>${i+1}</span>${n}</button>`).join('');
+function go(i){$$('.step').forEach((s,j)=>s.hidden=j!==i);$$('#rail button').forEach((b,j)=>b.setAttribute('aria-current',j===i?'step':'false'));
+ store.set('qzi-step',i);if(i===1)setupInfo();if(i===2){if(!L||!L.sw)recPrep();drawLive()}if(i===4)drawHist();if(i===3&&R)drawAll();window.scrollTo(0,0)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(+b.dataset.go)});
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const N=()=>clamp(Math.round(S.n)||9,3,25),STEP=()=>S.step>0?S.step:.25,DUR=()=>clamp(S.dur||15,6,90);
+const positions=()=>Array.from({length:N()},(_,i)=>+(S.start+i*STEP()).toFixed(4));
+function fmtPos(p,short){
+ if(S.unit==='click'){const r=Math.round(p*10)/10;return(r>0?'+':r<0?'−':'')+Math.abs(r)+(short?'':' click'+(Math.abs(r)===1?'':'s'))}
+ const e=Math.round(Math.abs(p)*8)/8,w=Math.floor(e),f=Math.round((e-w)*8),F=['','⅛','¼','⅜','½','⅝','¾','⅞'][f];
+ return(e===0?'':p>0?'+':'−')+((w?String(w):'')+F||'0')+(short?'':' turn'+(e>1?'s':''));}
+const mag=p=>fmtPos(Math.abs(p)).replace('+','');
+const pie=(d,sz)=>{const a=Math.abs(d),w=Math.floor(a+1e-9),f=Math.round((a-w)*8)/8,s=d>0?-1:1,R=36,th=(f||1)*2*Math.PI*.999,
+ P=(r,t)=>{const p=-Math.PI/2+s*t;return(50+r*Math.cos(p)).toFixed(2)+' '+(50+r*Math.sin(p)).toFixed(2)},lg=th>Math.PI?1:0,sw=s>0?1:0,
+ ph=-Math.PI/2+s*th,ex=50+45*Math.cos(ph),ey=50+45*Math.sin(ph),tx=-Math.sin(ph)*s,ty=Math.cos(ph)*s,nx=Math.cos(ph),ny=Math.sin(ph);
+ let g=`<circle cx="50" cy="50" r="${R}" fill="none" stroke="var(--line)" stroke-width="2"/>`;
+ for(let k=0;k<8;k++)g+=`<path d="M${P(R-6,k*Math.PI/4)}L${P(R,k*Math.PI/4)}" stroke="var(--mute)" stroke-width="1.5"/>`;
+ g+=`<path d="M50 50L${P(R,0)}A${R} ${R} 0 ${lg} ${sw} ${P(R,th)}Z" fill="var(--cy)" opacity=".85"/><path d="M50 50V${50-R}" stroke="var(--ink)" stroke-width="2.5"/>`;
+ g+=`<path d="M${P(45,0)}A45 45 0 ${lg} ${sw} ${ex.toFixed(2)} ${ey.toFixed(2)}" fill="none" stroke="var(--am)" stroke-width="3.5" stroke-linecap="round"/>`;
+ g+=`<path d="M${(ex+tx*8).toFixed(2)} ${(ey+ty*8).toFixed(2)}L${(ex+nx*5.5).toFixed(2)} ${(ey+ny*5.5).toFixed(2)}L${(ex-nx*5.5).toFixed(2)} ${(ey-ny*5.5).toFixed(2)}Z" fill="var(--am)"/>`;
+ if(w)g+=`<text x="50" y="57" text-anchor="middle" style="font:700 20px sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px">+${w}</text>`;
+ return`<svg viewBox="-6 -6 112 112" width="${sz}" height="${sz}" aria-hidden="true">${g}</svg>`};
+const pieTxt=d=>`${pie(d,120)}<div><b>${mag(d)} ${d>0?'anticlockwise':'clockwise'}</b><br><span class="small">Looking at the end of the barrel where the cable housing goes in. This turns the barrel ${d>0?'out (more tension)':'in (less tension)'}. The line at 12 o'clock is where you start${Math.abs(d)>=1?', and +1 means one full turn before the blue slice':''}.</span></div>`;
+
+const actText=()=>S.unit==='click'?`micro-adjust ${mag(STEP())} toward the bigger cogs`:`turn the barrel out by ${mag(STEP())}`;
+
+const KEYS=['cad','ring','cog','unit','start','step','n','dur','settle','lo','hi','offset','norm'];
+KEYS.forEach(k=>{const el=$('#'+k);if(k==='norm')el.checked=!!S.norm;else el.value=S[k];el.addEventListener('input',()=>{
+ if(k==='norm')S.norm=el.checked;
+ else if(k==='unit'){S.unit=el.value;Object.assign(S,el.value==='click'?{start:-4,step:1}:{start:-1,step:.25});$('#start').value=S.start;$('#step').value=S.step}
+ else{const v=parseFloat(el.value);if(!isFinite(v))return;S[k]=v}
+ store.set('qzi-set',S);setupInfo()})});
+function setupInfo(){
+ const P=positions(),fm=S.cad/60*S.ring,fr=S.cad/60*S.ring/S.cog,tot=LEAD+P.length*DUR()+1;
+ $$('.uu').forEach(u=>u.textContent=S.unit==='click'?'clicks':'turns');
+ $('#signNote').textContent=S.unit==='click'?'Positions are relative to the indexed position you start from. + moves the chain toward the bigger cogs.':'Positions are relative to where the barrel is before the test. + means more cable tension (barrel unscrewed outward), which moves the chain toward the bigger cogs.';
+ $('#facts').innerHTML=[[fm.toFixed(0)+' Hz','chain-mesh tone'],[fr.toFixed(1)+' Hz','cog revolutions'],[Math.floor(tot/60)+':'+String(Math.round(tot%60)).padStart(2,'0'),'sweep length'],[P.length,'positions']].map(([a,b])=>`<div><b>${a}</b><small>${b}</small></div>`).join('');
+ $('#sChips').innerHTML=P.map(p=>`<span>${fmtPos(p,true)}</span>`).join('');}
+
+/* ---------- DSP ---------- */
+function fft(re,im){const n=re.length;
+ for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+ for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a),h=len>>1;
+  for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<h;k++){const p=i+k,q=p+h,xr=re[q]*cr-im[q]*ci,xi=re[q]*ci+im[q]*cr;
+   re[q]=re[p]-xr;im[q]=im[p]-xi;re[p]+=xr;im[p]+=xi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+const med=a=>{const b=[...a].sort((x,y)=>x-y);return b[b.length>>1]};
+const hann=n=>Float64Array.from({length:n},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/(n-1)));
+const WC=hann(CW),cRe=new Float64Array(CW),cIm=new Float64Array(CW),cMag=new Float64Array(CW/2);
+/* cadence from the chain-mesh tone: whitened harmonic sum over candidate rpm */
+function cadEst(buf,o,sr){
+ for(let i=0;i<CW;i++){cRe[i]=buf[o+i]*WC[i];cIm[i]=0}fft(cRe,cIm);
+ const df=sr/CW,kMax=Math.min(CW/2-20,Math.ceil(140/60*S.ring*5/df)+20);
+ for(let k=0;k<=kMax+16;k++)cMag[k]=Math.hypot(cRe[k],cIm[k]);
+ const W=new Float64Array(kMax+1);let acc=0;const h=15;
+ for(let k=0;k<=kMax+h&&k<CW/2;k++){acc+=cMag[k];if(k>2*h)acc-=cMag[k-2*h-1];const c=k-h;if(c>=0&&c<=kMax)W[c]=cMag[c]/(acc/(2*h+1)+1e-12)}
+ let best=0,bs=-1;const sc=[];
+ for(let r=45;r<=135;r+=.5){const f=r/60*S.ring;let s=0;for(let hh=1;hh<=5;hh++){const k=hh*f/df,k0=Math.floor(k),u=k-k0;if(k0+1>kMax)break;s+=W[k0]*(1-u)+W[k0+1]*u}sc.push(s);if(s>bs){bs=s;best=r}}
+ return{rpm:best,q:bs/(med(sc)+1e-12)}}
+
+/* ---------- live engine ---------- */
+let L=null;const C=552.9,NBL=96,lsg=$('#lsg'),lctx=lsg.getContext('2d'),lcol=lctx.createImageData(1,NBL);
+const STOPS=[[7,6,15],[52,24,120],[255,47,168],[255,176,32],[255,255,225]];
+const cmap=(t,o,d)=>{t=clamp(t,0,1)*(STOPS.length-1);const j=Math.min(STOPS.length-2,Math.floor(t)),u=t-j;for(let c=0;c<3;c++)d[o+c]=STOPS[j][c]+(STOPS[j+1][c]-STOPS[j][c])*u;d[o+3]=255};
+if(!window.isSecureContext||!navigator.mediaDevices)$('#insecure').hidden=false;
+
+function recPrep(){const P=positions();$('#rFirst').textContent=fmtPos(P[0]);
+ $('#rFirstHow').textContent=P[0]===0?' (where it is now)':S.unit==='click'?' from the indexed position':` (${mag(P[0])} ${P[0]<0?'in':'out'} from where it is now)`;
+ $('#rAct').textContent=actText();$('#rSet').textContent=S.settle;$('#rLead').textContent=LEAD;$('#cadT').textContent=S.cad;
+ $('#rBig').textContent=fmtPos(P[0],true);$('#rOf').textContent='Start position';$('#rCount').innerHTML='&nbsp;';$('#arc').style.strokeDashoffset=C;
+ $('#rChips').innerHTML=P.map(p=>`<span>${fmtPos(p,true)}</span>`).join('');
+ const z=6/30*100;$('#gZone').style.left=(50-z/2)+'%';$('#gZone').style.width=z+'%'}
+
+async function micOn(){
+ $('#micErr').textContent='';if(L)return true;
+ if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('#micErr').textContent='This browser won\'t give the page microphone access. Open it over https.';return false}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+  const ctx=new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')await ctx.resume();
+  const src=ctx.createMediaStreamSource(stream),sp=ctx.createScriptProcessor(4096,1,1),mute=ctx.createGain();mute.gain.value=0;
+  src.connect(sp);sp.connect(mute);mute.connect(ctx.destination);
+  const tr=stream.getAudioTracks()[0],st=tr&&tr.getSettings?tr.getSettings():{};
+  if(st.autoGainControl===true||st.noiseSuppression===true){S.norm=true;$('#norm').checked=true;store.set('qzi-set',S)}
+  const n=4096;L={stream,ctx,sp,sr:ctx.sampleRate,rb:new Float32Array(CW*2),rp:0,cb:0,cads:[],shown:null,sw:null,win:hann(n),re:new Float64Array(n),im:new Float64Array(n),top:-60,live:[],agc:st.autoGainControl===true};
+  const df=L.sr/n,fMax=Math.min(12000,L.sr*.45);L.ed=Array.from({length:NBL+1},(_,i)=>Math.round(40*Math.pow(fMax/40,i/NBL)/df));
+  sp.onaudioprocess=e=>onAudio(e.inputBuffer.getChannelData(0));
+  try{L.wl=await navigator.wakeLock.request('screen')}catch(e){}
+  $('#micB').hidden=true;$('#goB').hidden=false;$('#offB').hidden=false;$('#cadQ').textContent='Listening… pedal to lock cadence';
+  $('#rMsg').textContent='Pedal and check that cadence locks';$('#rMsg').className='msg hold';
+  if(L.agc)$('#micErr').textContent='This phone won\'t turn off auto-gain, so drive-noise normalisation is on.';
+  return true}
+ catch(e){$('#micErr').textContent=e&&e.name==='NotAllowedError'?'Microphone permission was refused. Allow it in your browser settings and try again.':'Couldn\'t start the microphone: '+(e&&e.message||e);return false}}
+function micOff(){if(!L)return;try{L.sp.disconnect();L.stream.getTracks().forEach(t=>t.stop());L.ctx.close()}catch(e){}try{L.wl&&L.wl.release()}catch(e){}
+ L=null;$('#micB').hidden=false;$('#goB').hidden=true;$('#stopB').hidden=true;$('#offB').hidden=true;$('#cadN').textContent='--';$('#cadN').className='cadN';$('#cadQ').textContent='Mic off'}
+function beep(k){if(!L)return;const ctx=L.ctx,t=ctx.currentTime+.02;for(let j=0;j<k;j++){const o=ctx.createOscillator(),g=ctx.createGain(),s=t+j*.2,d=k>1?.12:.3;
+ o.frequency.value=BEEP;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.35,s+.01);g.gain.setValueAtTime(.35,s+d-.02);g.gain.linearRampToValueAtTime(0,s+d);o.connect(g);g.connect(ctx.destination);o.start(s);o.stop(s+d+.02)}
+ try{navigator.vibrate&&navigator.vibrate(k>1?[80,60,80,60,80]:150)}catch(e){}}
+
+function onAudio(d){const l=L;if(!l)return;const n=d.length,sr=l.sr;
+ for(let i=0;i<n;i++){l.rb[l.rp]=l.rb[l.rp+CW]=d[i];l.rp=(l.rp+1)%CW}
+ /* band + live spectrogram column */
+ const{re,im,win}=l;for(let i=0;i<n;i++){re[i]=d[i]*win[i];im[i]=0}fft(re,im);
+ const df=sr/n,kLo=Math.round(S.lo/df),kHi=Math.round(Math.min(S.hi,sr*.45)/df),kB=Math.round(BEEP/df),nt=Math.ceil(200/df),k1=Math.round(60/df),k2=Math.round(800/df);
+ let e=0,lw=0;for(let k=kLo;k<=kHi;k++)if(Math.abs(k-kB)>nt)e+=re[k]*re[k]+im[k]*im[k];for(let k=k1;k<=k2;k++)lw+=re[k]*re[k]+im[k]*im[k];
+ const bandDb=10*Math.log10(e+1e-20)-(S.norm?10*Math.log10(lw+1e-20):0);
+ let cmax=-200;const col=[];for(let b=0;b<NBL;b++){const a=l.ed[b],z=Math.max(l.ed[b+1],a+1);let s=0;for(let k=a;k<z;k++)s+=re[k]*re[k]+im[k]*im[k];const dB=10*Math.log10(s/(z-a)+1e-20);col.push(dB);if(dB>cmax)cmax=dB}
+ l.top=Math.max(l.top-.05,cmax);for(let b=0;b<NBL;b++)cmap((col[b]-l.top+60)/60,(NBL-1-b)*4,lcol.data);
+ lctx.drawImage(lsg,-1,0);lctx.putImageData(lcol,lsg.width-1,0);
+ /* cadence, ~5x a second */
+ if(++l.cb%2===0){const c=cadEst(l.rb,l.rp,sr);if(c.q>2.2){l.cads.push(c.rpm);if(l.cads.length>5)l.cads.shift()}else l.cads.push(null),l.cads.length>5&&l.cads.shift();
+  const ok=l.cads.filter(v=>v!=null);l.shown=ok.length>=3?med(ok):null;showCad(l.shown)}
+ /* sweep */
+ const sw=l.sw;if(!sw)return;sw.chunks.push(new Float32Array(d));sw.n+=n;
+ const t=sw.n/sr-LEAD,Ls=DUR(),i=Math.floor(t/Ls),into=t-i*Ls;
+ if(t>=0&&i!==sw.i&&i<=sw.P.length){if(sw.i>=0&&sw.cur.length){l.live[sw.i]={p:sw.P[sw.i],db:med(sw.cur)};drawLive()}sw.cur=[];sw.i=i;beep(i===0?2:i>=sw.P.length?3:1)}
+ if(t>=0&&i<sw.P.length&&into>=(i?S.settle:1)&&into<=Ls-.5)sw.cur.push(bandDb);
+ renderRec(t);
+ if(t>sw.P.length*Ls+.8)finishSweep()}
+
+function showCad(r){const el=$('#cadN'),q=$('#cadQ');if(r==null){el.textContent='--';el.className='cadN';q.textContent='No lock. Pedal steadily, and check the chainring teeth in Set up.';return}
+ const dv=r-S.cad;el.textContent=Math.round(r);el.className='cadN '+(Math.abs(dv)<=3?'ok':Math.abs(dv)<=6?'near':'off');
+ q.textContent=Math.abs(dv)<=3?'On target':dv>0?'Ease off a little':'Pick it up a little';$('#gMk').style.left=clamp(50+dv/30*100,2,98)+'%'}
+
+function startSweep(){if(!L||L.sw)return;const P=positions();L.live=[];L.sw={P,chunks:[],n:0,i:-1,cur:[]};
+ $('#goB').hidden=true;$('#stopB').hidden=false;$('#offB').hidden=true;$('#howD').open=false;recPrep();drawLive()}
+function renderRec(t){const sw=L.sw,P=sw.P,Ls=DUR(),arc=$('#arc'),msg=$('#rMsg');
+ if(t<0){$('#rOf').textContent='Lead-in';$('#rCount').textContent=Math.ceil(-t)+' s';msg.textContent='Settle into your cadence';msg.className='msg hold';arc.style.strokeDashoffset=C*(-t/LEAD);return}
+ const i=Math.floor(t/Ls),into=t-i*Ls;
+ if(i>=P.length){$('#rBig').textContent='Done';msg.textContent='Analysing…';msg.className='msg hold';arc.style.strokeDashoffset=0;return}
+ const act=i>0&&into<S.settle;$('#rBig').textContent=fmtPos(P[i],true);$('#rOf').textContent=`Position ${i+1} of ${P.length}`;$('#rCount').textContent=Math.ceil(Ls-into)+' s';
+ msg.innerHTML=act?(S.unit==='turn'?pie(STEP(),46):'')+actText().replace(/^./,c=>c.toUpperCase()):'Hold a steady cadence';msg.className='msg '+(act?'act':'hold');
+ arc.style.strokeDashoffset=C*(1-into/Ls);arc.style.stroke=act?'var(--am)':'var(--cy)';
+ const lv=L.live.filter(Boolean),mn=lv.length?Math.min(...lv.map(q=>q.db)):0;$$('#rChips span').forEach((c,j)=>{c.className=j<i?'done':j===i?'now':'';const v=L.live[j];if(v)c.innerHTML=`${fmtPos(P[j],true)} <em>${(v.db-mn).toFixed(1)}</em>`})}
+function stopSweep(){if(!L||!L.sw)return;L.sw=null;$('#goB').hidden=false;$('#stopB').hidden=true;$('#offB').hidden=false;$('#rMsg').textContent='Sweep stopped';$('#rMsg').className='msg'}
+function finishSweep(){const sw=L.sw,sr=L.sr;L.sw=null;const x=new Float32Array(sw.n);let o=0;for(const c of sw.chunks){x.set(c,o);o+=c.length}
+ const bounds=Array.from({length:sw.P.length+1},(_,i)=>LEAD+i*DUR());micOff();lastWav={x,sr};
+ go(3);run(async()=>({x,sr}),`Live sweep · ${S.cog}T cog · ${new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`,bounds,true)}
+$('#micB').addEventListener('click',micOn);$('#goB').addEventListener('click',startSweep);$('#stopB').addEventListener('click',stopSweep);$('#offB').addEventListener('click',micOff);
+
+function drawLive(){const s=$('#lv'),W=s.clientWidth,H=s.clientHeight;if(!W)return;const P=positions(),pts=(L?L.live:[]).filter(Boolean),m={l:30,r:10,t:12,b:24};
+ const x0=P[0],x1=P[P.length-1],X=p=>m.l+(p-x0)/((x1-x0)||1)*(W-m.l-m.r);let g='';
+ const ev=W<420&&P.length>7?2:1;P.forEach((p,i)=>{if(i%ev===0)g+=`<text x="${X(p)}" y="${H-6}" text-anchor="middle" class="tk">${fmtPos(p,true)}</text>`});
+ if(!pts.length){g+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" class="tk">Points appear here as each position finishes</text>`;s.innerHTML=g;return}
+ const mn=Math.min(...pts.map(q=>q.db)),y1=Math.max(4,Math.ceil(Math.max(...pts.map(q=>q.db-mn))+1)),Y=d=>H-m.b-d/y1*(H-m.t-m.b);
+ for(let d=0;d<=y1;d+=y1>12?4:2)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(d)}" y2="${Y(d)}" stroke="var(--line)"/><text x="${m.l-5}" y="${Y(d)+4}" text-anchor="end" class="tk">${d}</text>`;
+ g+=`<polyline points="${pts.map(q=>X(q.p)+','+Y(q.db-mn)).join(' ')}" fill="none" stroke="var(--mg)" stroke-width="2" opacity=".7"/>`;
+ pts.forEach(q=>g+=`<circle cx="${X(q.p)}" cy="${Y(q.db-mn)}" r="5" fill="${q.db-mn<1.5?'var(--li)':'var(--mg)'}" stroke="var(--panel)" stroke-width="2"/>`);s.innerHTML=g}
+
+/* ---------- full analysis ---------- */
+const prog=v=>{$('#bar').hidden=v==null;if(v!=null)$('#bar i').style.width=(v*100).toFixed(0)+'%'};
+const yieldUI=()=>new Promise(r=>setTimeout(r,0));
+async function decode(file){const ab=await file.arrayBuffer(),AC=window.OfflineAudioContext||window.webkitOfflineAudioContext,ctx=new AC(1,44100,44100);
+ const buf=await new Promise((res,rej)=>{const p=ctx.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)}).catch(()=>{throw new Error('This phone couldn\'t decode that file. Try .m4a or .wav.')});
+ const x=new Float32Array(buf.length);for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<x.length;i++)x[i]+=d[i]/buf.numberOfChannels}
+ return{x,sr:buf.sampleRate}}
+
+async function analyse(x,sr,known){
+ const Nf=sr>32000?4096:2048,nf=Math.floor(x.length/Nf),fd=Nf/sr;if(nf<20)throw new Error('That recording is too short.');
+ const win=hann(Nf),df=sr/Nf;
+ const hi=Math.min(S.hi,sr*.45),lo=clamp(S.lo,100,hi-200),kLo=Math.round(lo/df),kHi=Math.round(hi/df),kB=Math.round(BEEP/df),nt=Math.ceil(200/df);
+ const NB=200,fMin=40,fMax=Math.min(12000,sr*.45),ed=Array.from({length:NB+1},(_,i)=>Math.round(fMin*Math.pow(fMax/fMin,i/NB)/df));
+ const spec=new Float32Array(nf*NB),band=new Float64Array(nf),low=new Float64Array(nf),bR=new Float64Array(nf),cadT=[];
+ const re=new Float64Array(Nf),im=new Float64Array(Nf),P=new Float64Array(Nf/2),k1=Math.round(60/df),k2=Math.round(800/df),cStep=Math.max(1,Math.round(.3/fd));
+ for(let f=0;f<nf;f++){const o=f*Nf;for(let i=0;i<Nf;i++){re[i]=x[o+i]*win[i];im[i]=0}fft(re,im);
+  for(let k=0;k<Nf/2;k++)P[k]=re[k]*re[k]+im[k]*im[k];
+  let e=0;for(let k=kLo;k<=kHi;k++)if(Math.abs(k-kB)>nt)e+=P[k];band[f]=e;
+  let l=0;for(let k=k1;k<=k2;k++)l+=P[k];low[f]=l;
+  let eb=0,er=0,c=0;for(let k=kB-2;k<=kB+2;k++)eb+=P[k];for(let k=nt;k<nt+40;k++){er+=P[kB+k]+P[kB-k];c+=2}bR[f]=eb/(5*er/c+1e-20);
+  for(let b=0;b<NB;b++){const a=ed[b],z=Math.max(ed[b+1],a+1);let s=0;for(let k=a;k<z;k++)s+=P[k];spec[f*NB+b]=s/(z-a)}
+  if(f%cStep===0){const mid=o+Nf/2-CW/2;if(mid>=0&&mid+CW<=x.length){const ce=cadEst(x,mid,sr);cadT.push({t:(o+Nf/2)/sr,rpm:ce.rpm,q:ce.q})}}
+  if(f%100===0){prog(f/nf);await yieldUI()}}
+ const n=N(),Ls=DUR(),pos=positions();let bounds,mode,found=0;
+ if(known){bounds=known;mode='live'}else{
+  const ev=[];let last=-9;for(let f=0;f<nf;f++)if(bR[f]>100){const t=f*fd;if(t-last>1)ev.push(t);last=t}
+  let best={m:0,bt:null};for(const e of ev){let m=0;const bt=[];for(let i=0;i<=n;i++){const g=e+i*Ls,h=ev.find(v=>Math.abs(v-g)<1.5);if(h!==undefined){m++;bt.push(h)}else bt.push(g)}if(m>best.m)best={m,bt}}
+  if(best.m>=Math.max(2,Math.ceil((n+1)/2))){bounds=best.bt;mode='beeps';found=best.m}else{bounds=Array.from({length:n+1},(_,i)=>S.offset+1+i*Ls);mode='timed'}}
+ const segs=[];for(let i=0;i<n;i++){const a=bounds[i]+(i?S.settle:1),b=bounds[i+1]-.5,fa=Math.ceil(a/fd),fb=Math.floor(b/fd)-1;
+  if(fb>=nf||fb-fa<3)continue;const bd=[],ld=[];for(let f=fa;f<=fb;f++){const lb=10*Math.log10(low[f]+1e-20);bd.push(10*Math.log10(band[f]+1e-20)-(S.norm?lb:0));ld.push(lb)}
+  const cs=cadT.filter(c=>c.t>=a&&c.t<=b&&c.q>2.2).map(c=>c.rpm);
+  segs.push({p:pos[i],fa,fb,a,b,db:med(bd),low:med(ld),cad:cs.length>=3?med(cs):null})}
+ if(segs.length<3)throw new Error(mode==='timed'?'Couldn\'t find the beeps or line up the positions. Check the step settings match the run, or set the recorder head start.':'The recording ended before enough positions were captured.');
+ const lm=med(segs.map(s=>s.low)),cv=segs.map(s=>s.cad).filter(c=>c!=null),cm=cv.length?med(cv):null;
+ segs.forEach(s=>s.flag=(!S.norm&&Math.abs(s.low-lm)>3)||(s.cad!=null&&cm&&Math.abs(s.cad-cm)/cm>.04));
+ const v=segs.map(s=>s.db),p=segs.map(s=>s.p);let m=0;v.forEach((q,i)=>{if(q<v[m])m=i});
+ const vmin=v[m],vmax=Math.max(...v),thr=vmin+Math.max(1.5,.25*(vmax-vmin));let l=m,r=m;
+ while(l>0&&v[l-1]<=thr)l--;while(r<v.length-1&&v[r+1]<=thr)r++;
+ const ix=(i,j)=>p[i]+(thr-v[i])/(v[j]-v[i])*(p[j]-p[i]);
+ const V={vmin,vmax,thr,L:l>0?ix(l,l-1):p[0],R:r<v.length-1?ix(r,r+1):p[p.length-1],openL:l===0,openR:r===v.length-1,flat:vmax-vmin<2};
+ const c=(V.L+V.R)/2,rc=S.unit==='click'?Math.round(c):Math.round(c*8)/8;
+ const avg=s=>{const o=new Float64Array(NB);for(let f=s.fa;f<=s.fb;f++)for(let b=0;b<NB;b++)o[b]+=spec[f*NB+b];return[...o].map(q=>10*Math.log10(q/(s.fb-s.fa+1)+1e-20))};
+ const qS=segs.reduce((a,s)=>s.db<a.db?s:a),lS=segs.reduce((a,s)=>s.db>a.db?s:a);
+ const fc=Array.from({length:NB},(_,b)=>fMin*Math.pow(fMax/fMin,(b+.5)/NB));
+ const cols=Math.min(nf,700),per=nf/cols,img=new ImageData(cols,NB),colA=new Float64Array(cols*NB);let top=-1e9;
+ for(let cI=0;cI<cols;cI++){const f0=Math.floor(cI*per),f1=Math.max(f0+1,Math.floor((cI+1)*per));for(let b=0;b<NB;b++){let s=0;for(let f=f0;f<f1;f++)s+=spec[f*NB+b];const d=10*Math.log10(s/(f1-f0)+1e-20);colA[cI*NB+b]=d;if(d>top)top=d}}
+ for(let cI=0;cI<cols;cI++)for(let b=0;b<NB;b++)cmap((colA[cI*NB+b]-top+70)/70,((NB-1-b)*cols+cI)*4,img.data);
+ const oc=document.createElement('canvas');oc.width=cols;oc.height=NB;oc.getContext('2d').putImageData(img,0,0);
+ return{segs,V,c,rc,end:pos[n-1],mode,found,n,bounds,cm,fm:(cm||S.cad)/60*S.ring,lo,hi,dur:nf*fd,sgImg:oc,sp:{fc,qs:avg(qS),ls:avg(lS)}}}
+
+function synth(){const sr=22050,P=positions(),Ls=DUR(),t0=LEAD,tot=t0+P.length*Ls+1.5,n=Math.floor(tot*sr),x=new Float32Array(n);
+ const span=STEP()*(P.length-1),cT=S.start+span*.56,half=Math.max(STEP()*1.4,span*.17);let prev=0,ph=0,lp=0;
+ for(let i=0;i<n;i++){const t=i/sr,w=Math.random()*2-1;lp+=.02*(w-lp);const k=Math.floor((t-t0)/Ls),p=P[clamp(k,0,P.length-1)],into=t-t0-k*Ls;
+  let s=.6*lp+.004*w;if(!(k>0&&k<P.length&&into<S.settle-1.5)){const cad=S.cad*(1+.01*Math.sin(t*.7))*(k===2?1.07:1);ph+=2*Math.PI*cad/60*S.ring/sr;
+   s+=.06*Math.sin(ph)+.03*Math.sin(2*ph+1)+.015*Math.sin(3*ph+2)+.01*Math.sin(4*ph+3)+.012*(w-prev);
+   const a=Math.min(1,Math.max(0,Math.abs(p-cT)-half)/(STEP()*1.5));if(a>0)s+=a*.22*Math.pow(.5+.5*Math.sin(ph),6)*(w-prev)}
+  prev=w;x[i]=s}
+ const bp=(t,d)=>{for(let i=Math.floor(t*sr);i<Math.min(n,(t+d)*sr);i++)x[i]+=.3*Math.sin(2*Math.PI*BEEP*i/sr)};
+ bp(t0,.12);bp(t0+.2,.12);for(let k=1;k<P.length;k++)bp(t0+k*Ls,.3);const te=t0+P.length*Ls;bp(te,.12);bp(te+.2,.12);bp(te+.4,.12);return{x,sr}}
+
+function wavBlob(x,sr){const n=x.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+ for(let i=0;i<n;i++)v.setInt16(44+i*2,clamp(x[i],-1,1)*32767,true);return new Blob([b],{type:'audio/wav'})}
+
+async function run(get,label,known,isLive){$('#aOut').hidden=true;$('#aErr').textContent='';$('#aName').textContent=label;prog(0);await yieldUI();
+ try{const{x,sr}=await get();R=await analyse(x,sr,known);R.real=!label.startsWith('Simulated');
+  const a=$('#wavA');if(isLive){try{if(a.href)URL.revokeObjectURL(a.href)}catch(e){}a.href=URL.createObjectURL(wavBlob(x,sr));a.download=`indexing-sweep-${S.cog}T-${new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')}.wav`;a.hidden=false}else a.hidden=true;
+  showRes()}catch(e){$('#aErr').textContent=(e&&e.message)||'Couldn\'t analyse that recording.'}finally{prog(null)}}
+$('#fileIn').addEventListener('change',e=>{const f=e.target.files[0];if(f)run(()=>decode(f),'File: '+f.name);e.target.value=''});
+$('#demo').addEventListener('click',()=>run(async()=>synth(),'Simulated sweep using your settings, not a real recording'));
+
+function showRes(){const{V,rc,segs}=R,d=+(rc-R.end).toFixed(4);
+ $('#oLbl').textContent=`From where it is now, at the end of the sweep (${fmtPos(R.end,true)})`;
+ $('#oBig').textContent=d===0?'Leave it':S.unit==='click'?`${mag(d)} ${d>0?'bigger':'smaller'}`:`${mag(d)} ${d>0?'out':'in'}`;
+ $('#oPie').innerHTML=d===0||S.unit==='click'?'':pieTxt(d);
+ $('#oHow').textContent=(d===0?'You\'re already at the centre of the quiet zone. ':S.unit==='click'?`Micro-adjust ${mag(d)} toward the ${d>0?'bigger':'smaller'} cogs. `:`Turn the barrel ${d>0?'out':'in'} by ${mag(d)} (${d>0?'more':'less'} tension). `)+`That puts it at ${fmtPos(rc,true)} relative to where it was before the test.`;
+ $('#oZone').textContent=`The quiet zone runs from ${fmtPos(V.L,true)} to ${fmtPos(V.R,true)}, which is ${mag(V.R-V.L)} wide.`;
+ $('#vCap').textContent=`Median noise from ${Math.round(R.lo)} to ${Math.round(R.hi)} Hz, in dB above the quietest position${S.norm?', normalised to drive noise':''}.`;
+ const nt=[];nt.push(R.mode==='live'?'Positions were timed exactly from the live recording.':R.mode==='beeps'?`Lined up on ${R.found} of ${R.n+1} beep markers.`:`No beep markers were found, so positions are timed from the ${S.offset} s head start.`);
+ if(R.cm)nt.push(`Your median cadence was ${Math.round(R.cm)} rpm (target ${S.cad}).`);
+ if(V.flat)nt.push('The curve is almost flat (under 2 dB). Either the sweep never reached rubbing or background noise is drowning it out. Widen the range or move the phone closer.');
+ if(V.openL&&!V.flat)nt.push('The quiet zone runs off the − end, so the true centre may be further −. Re-run with Start one or two steps lower.');
+ if(V.openR&&!V.flat)nt.push('The quiet zone runs off the + end, so the true centre may be further +. Re-run with more positions.');
+ const fl=segs.filter(s=>s.flag);if(fl.length)nt.push(`Cadence or drive noise changed at ${fl.map(s=>fmtPos(s.p,true)).join(', ')}, so treat those points with care.`);
+ if(!V.flat&&!V.openL&&!V.openR)nt.push(S.unit==='turn'&&V.R-V.L<.5?'The zone is narrower than ½ turn. That usually points to cable friction or a slightly bent hanger.':'Clear valley with both edges found.');
+ $('#oNotes').innerHTML=nt.map(t=>`<li>${t}</li>`).join('');
+ $('#oTab').innerHTML='<tr><th>Position</th><th>Noise, dB</th><th>Cadence</th><th>Zone</th></tr>'+segs.map(s=>`<tr><td class="mono">${fmtPos(s.p,true)}</td><td class="mono">${(s.db-V.vmin).toFixed(1)}</td><td class="mono"${s.flag?' style="color:var(--am)"':''}>${s.cad?Math.round(s.cad):'--'}</td><td>${s.db<=V.thr?'quiet':'rub'}</td></tr>`).join('');
+ if(R.real){hist.unshift({cog:S.cog,c:rc,w:V.R-V.L,u:S.unit,t:Date.now()});hist=hist.slice(0,12);store.set('qzi-hist',hist)}
+ $('#aOut').hidden=false;drawAll()}
+
+function drawV(){const s=$('#chV'),W=s.clientWidth,H=s.clientHeight;if(!R||!W)return;const{segs,V}=R,m={l:34,r:12,t:28,b:30};
+ const xs=segs.map(q=>q.p),ys=segs.map(q=>q.db-V.vmin),x0=Math.min(...xs),x1=Math.max(...xs),y1=Math.max(4,Math.ceil(Math.max(...ys)+1));
+ const X=p=>m.l+(clamp(p,x0,x1)-x0)/((x1-x0)||1)*(W-m.l-m.r),Y=d=>H-m.b-d/y1*(H-m.t-m.b);let g='';
+ g+=`<rect x="${X(V.L)}" y="${m.t}" width="${Math.max(2,X(V.R)-X(V.L))}" height="${H-m.t-m.b}" fill="var(--li)" opacity=".14"/>`;
+ for(let d=0;d<=y1;d+=y1>12?4:2)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(d)}" y2="${Y(d)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(d)+4}" text-anchor="end" class="tk">${d}</text>`;
+ g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(V.thr-V.vmin)}" y2="${Y(V.thr-V.vmin)}" stroke="var(--li)" stroke-dasharray="4 4"/>`;
+ const ev=W<420&&xs.length>7?2:1;xs.forEach((p,i)=>{if(i%ev===0)g+=`<text x="${X(p)}" y="${H-m.b+18}" text-anchor="middle" class="tk">${fmtPos(p,true)}</text>`});
+ g+=`<polyline points="${xs.map((p,i)=>X(p)+','+Y(ys[i])).join(' ')}" fill="none" stroke="var(--mg)" stroke-width="2.5" stroke-linejoin="round" opacity=".8"/>`;
+ segs.forEach((q,i)=>g+=`<circle cx="${X(q.p)}" cy="${Y(ys[i])}" r="${q.flag?6.5:5}" fill="${q.db<=V.thr?'var(--li)':'var(--mg)'}" stroke="${q.flag?'var(--am)':'var(--panel)'}" stroke-width="2.5"/>`);
+ const cx=X(R.rc);g+=`<line x1="${cx}" x2="${cx}" y1="${m.t-4}" y2="${H-m.b}" stroke="var(--cy)" stroke-width="2"/><text x="${cx}" y="${m.t-10}" text-anchor="${cx>W-70?'end':cx<70?'start':'middle'}" class="lb cy">centre ${fmtPos(R.rc,true)}</text>`;
+ s.innerHTML=g}
+function drawS(){const s=$('#chS'),W=s.clientWidth,H=s.clientHeight;if(!R||!W)return;const{fc,qs,ls}=R.sp,m={l:34,r:12,t:12,b:28};
+ const top=Math.ceil(Math.max(...qs,...ls)/10)*10,rg=60,lx=Math.log(fc[0]),hx=Math.log(fc[fc.length-1]);
+ const X=f=>m.l+(Math.log(f)-lx)/(hx-lx)*(W-m.l-m.r),Y=d=>m.t+(top-Math.max(top-rg,d))/rg*(H-m.t-m.b);let g='';
+ g+=`<rect x="${X(R.lo)}" y="${m.t}" width="${X(Math.min(R.hi,fc[fc.length-1]))-X(R.lo)}" height="${H-m.t-m.b}" fill="var(--uv)" opacity=".1"/>`;
+ for(let d=0;d<=rg;d+=20)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(top-d)}" y2="${Y(top-d)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(top-d)+4}" text-anchor="end" class="tk">${-d}</text>`;
+ (W<420?[100,1000,10000]:[50,100,200,500,1000,2000,5000,10000]).forEach(f=>{if(f>=fc[0]&&f<=fc[fc.length-1])g+=`<text x="${X(f)}" y="${H-m.b+17}" text-anchor="middle" class="tk">${f>=1000?f/1000+'k':f}</text>`});
+ for(let h=1;h<=4;h++){const f=R.fm*h;if(f>fc[0]&&f<fc[fc.length-1])g+=`<line x1="${X(f)}" x2="${X(f)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--cy)" stroke-dasharray="2 4"/>`}
+ const pl=a=>a.map((d,i)=>X(fc[i]).toFixed(1)+','+Y(d).toFixed(1)).join(' ');
+ g+=`<polyline points="${pl(ls)}" fill="none" stroke="var(--mg)" stroke-width="1.8"/><polyline points="${pl(qs)}" fill="none" stroke="var(--li)" stroke-width="1.8"/>`;
+ s.innerHTML=g}
+function drawSg(){const cv=$('#sg'),o=$('#sgo'),W=cv.clientWidth,H=cv.clientHeight;if(!R||!W)return;const dpr=Math.min(2,window.devicePixelRatio||1);
+ cv.width=W*dpr;cv.height=H*dpr;cv.getContext('2d').drawImage(R.sgImg,0,0,cv.width,cv.height);
+ const X=t=>t/R.dur*W;let g='';if(R.mode!=='timed')R.bounds.forEach(t=>g+=`<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="${H}" stroke="#ffb020" stroke-dasharray="3 3" opacity=".9"/>`);
+ R.segs.forEach(s=>{g+=`<rect x="${X(s.a)}" y="${H-6}" width="${Math.max(1,X(s.b)-X(s.a))}" height="6" fill="#b6ff3b"/>`;
+  if(W/R.segs.length>36)g+=`<text x="${(X(s.a)+X(s.b))/2}" y="16" text-anchor="middle" class="tk" style="fill:#fff">${fmtPos(s.p,true)}</text>`});
+ o.innerHTML=g}
+function drawAll(){drawV();drawS();drawSg()}
+const ro=new ResizeObserver(()=>{if(R)drawAll();drawLive()});['#chV','#chS','#sgf','#lv'].forEach(s=>ro.observe($(s)));
+
+function drawHist(){const t=$('#hTab'),nt=$('#hNote');
+ if(!hist.length){t.innerHTML='<tr><td>No real sweeps yet. Each sweep you do adds a row here.</td></tr>';nt.hidden=true;return}
+ const u0=S.unit;t.innerHTML='<tr><th>Cog</th><th>Centre</th><th>Zone width</th><th>When</th></tr>'+hist.map(h=>{S.unit=h.u||'turn';const r=`<tr><td class="mono">${Number(h.cog)}T</td><td class="mono">${fmtPos(+h.c,true)}</td><td class="mono">${mag(+h.w)}</td><td>${new Date(h.t).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td></tr>`;return r}).join('');S.unit=u0;
+ const by={};hist.forEach(h=>{if(!(h.cog in by))by[h.cog]=+h.c});const cs=Object.values(by);
+ if(cs.length>1){const sp=Math.max(...cs)-Math.min(...cs);nt.hidden=false;
+  nt.textContent=sp>STEP()?`The centre moves by ${mag(sp)} between cogs. That pattern points to a misaligned hanger rather than cable tension, so get the hanger trued before chasing the indexing.`:`The centre stays within ${mag(Math.max(sp,0))} across the cogs you've tested, so the hanger looks straight and the indexing holds across the cassette.`}else nt.hidden=true}
+$('#hClr').addEventListener('click',()=>{hist=[];store.set('qzi-hist',hist);drawHist()});
+
+setupInfo();recPrep();go(clamp(store.get('qzi-step',0)|0,0,4));
+}
+</script>
+</body>
+</html>
